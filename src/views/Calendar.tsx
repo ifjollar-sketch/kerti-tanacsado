@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { MON, MONL, PLANTS } from '../data'
+import { FRUITS, MON, MONL, PLANTS, type FruitKey } from '../data'
 import { add, fd, hu, pd, uid } from '../dates'
 import { calendarTasks, KINDS, nextWindow, warnPlant, type Kind } from '../engine'
 import type { Ctx } from './ctx'
 
 const ORDER: Record<Kind, number> = { pre: 0, soil: 1, sow: 2, feed: 3, tree: 4, harv: 5, lawn: 6 }
 
-export function CalendarView({ state, update, today, notify }: Ctx) {
+export function CalendarView({ state, update, today, notify, go }: Ctx) {
   const [month, setMonth] = useState(today.slice(0, 7))
   const [sel, setSel] = useState<string | null>(null)
   const [Y, M] = month.split('-').map(Number)
@@ -34,10 +34,24 @@ export function CalendarView({ state, update, today, notify }: Ctx) {
   return (
     <>
       <h2>Tervező naptár</h2>
+      <h3>Zöldségek, fűszerek</h3>
       <p className="note">Jelöld ki, mit szeretnél vetni vagy ültetni. A dátum a legközelebbi ajánlott időpontra áll, átírható. A naptár ebből, a már elvetett növényeidből és a területeidből számolja a talajkezelési, tápanyag- és betakarítási teendőket.</p>
       <div className="pick mt">
         {Object.entries(PLANTS).map(([k, p]) => <button key={k} aria-pressed={planned.has(k)} onClick={() => togglePlant(k)}>{p.name}</button>)}
       </div>
+      <h3 className="mt2">Gyümölcsfák, szőlő, bogyósok</h3>
+      <p className="note">Kattints a fajra: felveszem a kertedbe, és a naptárban megjelenik a metszés, permetezés, trágyázás és szüret. A darabszámot és a korona méretét a Kertem fülön állíthatod.</p>
+      <div className="pick mt">
+        {(Object.entries(FRUITS) as [FruitKey, (typeof FRUITS)[FruitKey]][]).map(([k, f]) => {
+          const has = state.zones.some(z => z.type === 'tree' && z.fruit === k)
+          return <button key={k} aria-pressed={has} onClick={() => {
+            if (has) { go('kert'); return }
+            update(s => ({ ...s, zones: [...s.zones, { id: uid(), name: f.name, type: 'tree', area: 0, volume: 0, soilSrc: 'city', soil: 'loam', media: 'peat', lawn: 'disz', covered: false, sun: 'full', fruit: k, count: 1, canopy: 6, young: false }] }), true)
+            notify(`${f.name} felvéve. A darabszámot a Kertem fülön állíthatod.`, true)
+          }}>{f.name}</button>
+        })}
+      </div>
+      <h3 className="mt2">Tervezett zöldségek</h3>
       {state.plan.length ? (
         <div className="scroll mt"><table className="stack">
           <thead><tr><th>Tervezett növény</th><th>Vetés / kiültetés</th><th>Hely</th><th></th></tr></thead>

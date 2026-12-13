@@ -26,7 +26,7 @@ export function GardenView({ state, update, today, notify }: Ctx) {
       }}>
         <label>Új terület neve<input value={name} onChange={e => setName(e.target.value)} placeholder="pl. Paradicsomágyás" /></label>
         <label>Típus<select value={type} onChange={e => setType(e.target.value as ZoneType)}>
-          <option value="bed">Veteményes ágyás</option><option value="box">Balkonláda / cserép</option><option value="lawn">Gyep</option><option value="tree">Gyümölcsfa, szőlő, bogyós</option>
+          <option value="bed">Veteményes ágyás</option><option value="box">Balkonláda / cserép</option><option value="lawn">Gyep</option><option value="tree">Gyümölcsfa (alma, barack, szilva…), szőlő, bogyós</option>
         </select></label>
         <button type="submit">Hozzáadás</button>
       </form>

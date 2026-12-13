@@ -86,7 +86,7 @@ export default function App() {
         {tab === 'idojaras' && <WeatherView {...ctx} />}
       </div></main>
       <footer className="band"><div className="wrap note">
-        Időjárás: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) · Talaj: <a href="https://soilgrids.org" target="_blank" rel="noopener">ISRIC SoilGrids</a> (CC BY 4.0) vagy térségi becslés · Számítás: FAO-56 vízmérleg. Tesztverzió, az adatok csak ezen az eszközön tárolódnak.
+        Időjárás: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) · Talaj: <a href="https://soilgrids.org" target="_blank" rel="noopener">ISRIC SoilGrids</a> (CC BY 4.0) vagy térségi becslés · Számítás: FAO-56 vízmérleg. Tesztverzió ({__BUILD__}), az adatok csak ezen az eszközön tárolódnak.
       </div></footer>
       {toast && <div className="toast" role="status"><span>{toast.msg}</span>{toast.undo && <button onClick={() => { store.undo(); setToast(null) }}>Visszavonás</button>}</div>}
     </>
