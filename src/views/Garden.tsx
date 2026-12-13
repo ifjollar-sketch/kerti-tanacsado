@@ -3,6 +3,10 @@ import { FEED_NAME, FRUITS, LAWN, MEDIA, PLANTS, SOILS, type FruitKey, type Lawn
 import { add, hu, uid } from '../dates'
 import { warnPlant } from '../engine'
 import { NutrientBars } from './Nutrients'
+import { zoneSub } from './Today'
+
+const OPEN_KEY = 'kt-open-zones'
+const loadOpen = (): string[] => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) || '[]') } catch { return [] } }
 import type { Zone, ZoneType } from '../types'
 import type { Ctx } from './ctx'
 
@@ -14,6 +18,9 @@ const newZone = (type: ZoneType, name: string): Zone => ({
 export function GardenView({ state, update, today, notify }: Ctx) {
   const [name, setName] = useState('')
   const [type, setType] = useState<ZoneType>('bed')
+  const [open, setOpenRaw] = useState<string[]>(loadOpen)
+  const setOpen = (v: string[]) => { setOpenRaw(v); try { localStorage.setItem(OPEN_KEY, JSON.stringify(v)) } catch { /* nincs tár */ } }
+  const toggle = (id: string) => setOpen(open.includes(id) ? open.filter(x => x !== id) : [...open, id])
   const setZ = (id: string, patch: Partial<Zone>) => update(s => ({ ...s, zones: s.zones.map(z => z.id === id ? { ...z, ...patch } : z) }))
   return (
     <>
@@ -21,7 +28,8 @@ export function GardenView({ state, update, today, notify }: Ctx) {
       <p className="note">A településből becsült talaj csak kiindulópont. Marokpróba nedves földdel: {Object.values(SOILS).map(s => `${s.name.toLowerCase()}: ${s.test}`).join('; ')}.</p>
       <form className="form" onSubmit={e => {
         e.preventDefault()
-        update(s => ({ ...s, zones: [...s.zones, newZone(type, name.trim() || { bed: 'Új ágyás', box: 'Új láda', lawn: 'Gyep', tree: 'Gyümölcsfa' }[type])] }))
+        const nz = newZone(type, name.trim() || { bed: 'Új ágyás', box: 'Új láda', lawn: 'Gyep', tree: 'Gyümölcsfa' }[type])
+        update(s => ({ ...s, zones: [...s.zones, nz] })); setOpen([...open, nz.id])
         setName('')
       }}>
         <label>Új terület neve<input value={name} onChange={e => setName(e.target.value)} placeholder="pl. Paradicsomágyás" /></label>
@@ -30,12 +38,21 @@ export function GardenView({ state, update, today, notify }: Ctx) {
         </select></label>
         <button type="submit">Hozzáadás</button>
       </form>
+      {state.zones.length > 1 && <div className="row mt2">
+        <button className="small ghost" onClick={() => setOpen(state.zones.map(z => z.id))}>Mind kinyitva</button>
+        <button className="small ghost" onClick={() => setOpen([])}>Mind becsukva</button>
+      </div>}
       {state.zones.map(z => {
         const pls = state.plantings.filter(p => p.zone === z.id).sort((a, b) => a.date < b.date ? -1 : 1)
         return (
           <section className="zone" key={z.id}>
-            <div className="row between"><h3>{z.name}</h3>
-              <button className="small ghost" onClick={() => { update(s => ({ ...s, zones: s.zones.filter(x => x.id !== z.id), plantings: s.plantings.filter(p => p.zone !== z.id) }), true); notify('Terület törölve.', true) }}>Törlés</button></div>
+            <button className="zhead" aria-expanded={open.includes(z.id)} onClick={() => toggle(z.id)}>
+              <span className="caret" aria-hidden="true">{open.includes(z.id) ? '▾' : '▸'}</span>
+              <span><b>{z.name}</b><span className="note"> · {zoneSub(z, state)}{(z.type === 'bed' || z.type === 'box') ? ` · ${pls.length} növény` : ''}</span></span>
+            </button>
+            {open.includes(z.id) && <div className="zbody">
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button className="small ghost" onClick={() => { update(s => ({ ...s, zones: s.zones.filter(x => x.id !== z.id), plantings: s.plantings.filter(p => p.zone !== z.id) }), true); notify('Terület törölve.', true) }}>Terület törlése</button></div>
             <div className="form mt">
               <label>Név<input defaultValue={z.name} onBlur={e => e.target.value.trim() && setZ(z.id, { name: e.target.value.trim() })} /></label>
               {z.type === 'box' ? <>
@@ -76,6 +93,7 @@ export function GardenView({ state, update, today, notify }: Ctx) {
                 </tbody></table></div>
               <AddPlant zoneId={z.id} box={z.type === 'box'} today={today} onAdd={(plant, date) => update(s => ({ ...s, plantings: [...s.plantings, { id: uid(), zone: z.id, plant, date }] }))} />
             </>}
+            </div>}
           </section>
         )
       })}

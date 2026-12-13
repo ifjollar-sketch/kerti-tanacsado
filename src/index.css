@@ -112,3 +112,8 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 .nowrap { flex-wrap: nowrap } .unit { width: 76px; flex: none }
+.zhead { width: 100%; display: flex; gap: 10px; align-items: baseline; text-align: left; background: transparent; color: var(--ink); font-weight: 400; padding: 8px 0; font-size: 17px }
+.zhead:hover { background: var(--card) }
+.caret { width: 18px; flex: none; color: var(--mute) }
+.zbody { padding-bottom: 8px }
+.zone { padding-top: 6px; margin-top: 6px }
