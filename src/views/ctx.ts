@@ -12,4 +12,6 @@ export interface Ctx {
   loading: boolean
   refresh: (force?: boolean) => void
   wxErr: string
+  draft: { type: 'feed'; zone?: string; note?: string } | null
+  setDraft: (d: { type: 'feed'; zone?: string; note?: string } | null) => void
 }

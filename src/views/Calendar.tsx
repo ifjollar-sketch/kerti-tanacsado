@@ -4,7 +4,7 @@ import { add, fd, hu, pd, uid } from '../dates'
 import { calendarTasks, KINDS, nextWindow, warnPlant, type Kind } from '../engine'
 import type { Ctx } from './ctx'
 
-const ORDER: Record<Kind, number> = { pre: 0, soil: 1, sow: 2, feed: 3, harv: 4, lawn: 5 }
+const ORDER: Record<Kind, number> = { pre: 0, soil: 1, sow: 2, feed: 3, tree: 4, harv: 5, lawn: 6 }
 
 export function CalendarView({ state, update, today, notify }: Ctx) {
   const [month, setMonth] = useState(today.slice(0, 7))

@@ -1,4 +1,5 @@
-import { LAWN, MEDIA, SOILS } from '../data'
+import { FRUITS, LAWN, MEDIA, SOILS } from '../data'
+import { NutrientBars } from './Nutrients'
 import { hu, r1, uid, diff } from '../dates'
 import { advise, KINDS, simulate, sowNow, upcoming, zoneSoil } from '../engine'
 import type { Zone, State } from '../types'
@@ -6,17 +7,18 @@ import type { Ctx } from './ctx'
 import { PLANTS } from '../data'
 
 export function zoneSub(z: Zone, s: State) {
+  if (z.type === 'tree') return `${z.count} db ${FRUITS[z.fruit].name.toLowerCase()}, ${z.young ? 'fiatal' : 'termő'}, korona ${z.canopy} m²/db, ${SOILS[zoneSoil(z, s)].name.toLowerCase()}`
   if (z.type === 'box') return `Láda, ${z.volume} l, ${MEDIA[z.media].name.toLowerCase()}${z.covered ? ', fedett' : ''}`
   return `${z.type === 'lawn' ? 'Gyep' : 'Ágyás'}, ${z.area} m², ${SOILS[zoneSoil(z, s)].name.toLowerCase()}${z.soilSrc === 'city' ? ' (településből becsült)' : ''}`
 }
 
-export function TodayView({ state, update, today, wx, notify, go }: Ctx) {
+export function TodayView({ state, update, today, wx, notify, go, setDraft }: Ctx) {
   const w = wx(today)
   const tasks = upcoming(state, today)
   const sow = sowNow(today)
   const doTask = (key: string, kind: string, text: string, zone?: string) => {
     const type = kind === 'feed' ? 'feed' : kind === 'lawn' && text.endsWith('kaszálás') ? 'mow' : kind === 'harv' ? 'harvest' : 'soil'
-    update(s => ({ ...s, logs: [...s.logs, { id: uid(), date: today, type, zone, amount: 'task:' + key, note: text }] }), true)
+    update(s => ({ ...s, logs: [...s.logs, { id: uid(), date: today, type, zone, amount: 'task:' + key, task: 'task:' + key, note: text }] }), true)
     notify('Kész, rögzítve a naplóban.', true)
   }
   return (
@@ -28,10 +30,10 @@ export function TodayView({ state, update, today, wx, notify, go }: Ctx) {
         {state.zones.map(z => {
           const sm = simulate(z, state, today, wx), a = advise(z, sm, w)
           const moist = Math.max(0, 100 * (1 - sm.Dr / sm.TAW)), thr = 100 * (1 - sm.RAW / sm.TAW)
-          const plants = z.type === 'lawn' ? LAWN[z.lawn].name : sm.active.map(x => `${PLANTS[x.pl.plant].name} (${x.stage})`).join(', ') || 'nincs aktív növény'
+          const plants = z.type === 'lawn' ? LAWN[z.lawn].name : z.type === 'tree' ? FRUITS[z.fruit].name : sm.active.map(x => `${PLANTS[x.pl.plant].name} (${x.stage})`).join(', ') || 'nincs aktív növény'
           return (
             <article className="card" key={z.id}>
-              <div className="row between"><h3>{z.name}</h3><span className="chip">{z.type === 'box' ? 'Balkonláda' : z.type === 'lawn' ? 'Gyep' : 'Veteményes'}</span></div>
+              <div className="row between"><h3>{z.name}</h3><span className="chip">{z.type === 'box' ? 'Balkonláda' : z.type === 'lawn' ? 'Gyep' : z.type === 'tree' ? 'Gyümölcs' : 'Veteményes'}</span></div>
               <div className="note">{zoneSub(z, state)}</div>
               <div className={'big ' + a.tone}>{a.big}</div>
               <div>{a.text}</div>
@@ -41,7 +43,8 @@ export function TodayView({ state, update, today, wx, notify, go }: Ctx) {
                 <span>Hiány <b>{r1(sm.Dr)} mm</b></span><span>Tároló <b>{Math.round(sm.TAW)} mm</b></span>
                 <span>Párolgás ma <b>{r1(sm.etc)} mm</b></span><span>Eső 7 nap <b>{r1(sm.rain7)} mm</b></span>
               </div>
-              <div className="note mb">{plants}</div>
+              <div className="note">{plants}</div>
+              <div className="mb"><NutrientBars z={z} s={state} year={Number(today.slice(0, 4))} compact /></div>
               <div className="row">
                 {a.liters ? <button className="water" onClick={() => { update(s => ({ ...s, logs: [...s.logs, { id: uid(), date: today, type: 'water', zone: z.id, amount: r1(a.liters!) }] }), true); notify(`Öntözés rögzítve: ${r1(a.liters!)} l.`, true) }}>Megöntöztem ({a.liters < 10 ? r1(a.liters) : Math.round(a.liters)} l)</button> : null}
                 <WaterOther z={z} {...{ update, today, notify }} />
@@ -61,7 +64,7 @@ export function TodayView({ state, update, today, wx, notify, go }: Ctx) {
                 <li key={t.key} className={late ? 'late' : ''}>
                   <span><i className="dot" style={{ background: KINDS[t.kind][1] }} />{t.text}
                     <span className="note"> · {late ? 'esedékes volt: ' + hu(t.date) : d === 0 ? 'ma' : t.date < today ? hu(t.date) + ' óta' : hu(t.date)}</span></span>
-                  <button className="small ghost" onClick={() => doTask(t.key, t.kind, t.text, t.zone)}>Kész</button>
+                  <span className="row">{t.kind === 'feed' && <button className="small ghost" onClick={() => { setDraft({ type: 'feed', zone: t.zone, note: 'task:' + t.key }); go('naplo') }}>Rögzítem szerrel</button>}<button className="small ghost" onClick={() => doTask(t.key, t.kind, t.text, t.zone)}>Kész</button></span>
                 </li>
               )
             })}

@@ -3,7 +3,7 @@
   --bg: light-dark(#ffffff, #0f1a13); --card: light-dark(#f3f6ef, #17251b); --line: light-dark(#dfe6d8, #2a3b2f);
   --ink: light-dark(#18231b, #e7efe8); --mute: light-dark(#56645a, #a3b3a7);
   --leaf: #1d4a2c; --leaf2: light-dark(#2f7a45, #4fae6d); --water: light-dark(#1569b8, #5fb0f5); --tom: light-dark(#c63a22, #ff7a5e);
-  --k-pre: #a2876a; --k-soil: light-dark(#5b4636, #9c7a5e); --k-sow: var(--leaf2); --k-feed: light-dark(#b7791f, #c98a12); --k-harv: var(--tom); --k-lawn: var(--water);
+  --k-pre: #a2876a; --k-soil: light-dark(#5b4636, #9c7a5e); --k-sow: var(--leaf2); --k-feed: light-dark(#b7791f, #c98a12); --k-harv: var(--tom); --k-lawn: var(--water); --k-tree: light-dark(#7b4fa0, #b48be0);
 }
 * { box-sizing: border-box; min-width: 0 }
 html, body { margin: 0 }
@@ -56,6 +56,10 @@ a { color: var(--water) }
 .gauge b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--tom) }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; font-size: 14px; color: var(--mute); margin: 10px 0 }
 .stats b { color: var(--ink) }
+.nb { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; font-size: 13px; margin-top: 8px }
+.nb .bar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden }
+.nb .bar i { display: block; height: 100%; background: var(--k-feed) }
+.nb .bar i.over { background: var(--tom) }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
 .row.between { justify-content: space-between }
 .narrow { width: 150px }
@@ -107,3 +111,4 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
   .big { font-size: 28px }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+.nowrap { flex-wrap: nowrap } .unit { width: 76px; flex: none }

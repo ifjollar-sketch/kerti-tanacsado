@@ -1,5 +1,5 @@
 // Számítómotor: FAO-56 egyszerűsített napi vízmérleg, tápanyag-, talajkezelési és naptári szabályok.
-import { FEED, LAWN, MEDIA, PLANTS, SOILS, type Plant, type SoilKey } from './data'
+import { FEED, FRUITS, FRUIT_COMMON, FRUIT_GROUP_TASKS, FRUIT_TRUNK, LAWN, MEDIA, PLANTS, SOILS, TARGET, TREE_TARGET, type Plant, type SoilKey } from './data'
 import { add, diff, m2d, pd } from './dates'
 import type { DayWx, PlanItem, Planting, State, Zone } from './types'
 
@@ -21,10 +21,11 @@ export function kcOf(pl: { plant: string; date: string }, ds: string) {
   return { kc, zr: p.root * Math.min(1, 0.35 + age / L), p: p.p, stage }
 }
 
-export const zoneArea = (z: Zone) => z.type === 'box' ? Math.max(0.03, (z.volume || 18) / 180) : Math.max(0.1, Number(z.area) || 1)
+export const zoneArea = (z: Zone) => z.type === 'box' ? Math.max(0.03, (z.volume || 18) / 180) : z.type === 'tree' ? Math.max(0.5, (z.count || 1) * (z.canopy || 6)) : Math.max(0.1, Number(z.area) || 1)
 export const zoneSoil = (z: Zone, s: State): SoilKey => z.soilSrc === 'city' ? s.citySoil : z.soil
 
 function zoneParams(z: Zone, s: State, ds: string) {
+  if (z.type === 'tree') { const m = pd(ds).getMonth(), f = FRUITS[z.fruit], grow = m >= 3 && m <= 8; return { kc: grow ? f.kc : 0.4, zr: f.group === 'bush' ? 0.5 : z.young ? 0.6 : 1.2, pp: 0.5, active: [] as { pl: Planting; stage: string }[] } }
   if (z.type === 'lawn') { const m = pd(ds).getMonth(); return { kc: m >= 3 && m <= 9 ? LAWN[z.lawn].kc : 0.5, zr: 0.25, pp: 0.4, active: [] as { pl: Planting; stage: string }[] } }
   const act = s.plantings.filter(p => p.zone === z.id).map(pl => ({ pl, k: kcOf(pl, ds) })).filter(x => x.k)
   if (!act.length) return { kc: z.type === 'box' ? 0.2 : 0.3, zr: 0.3, pp: 0.5, active: [] }
@@ -72,6 +73,7 @@ export function advise(z: Zone, sm: Sim, today: DayWx): Advice {
   if (need) {
     if (z.type === 'lawn') { const mm = Math.max(15, Math.min(25, sm.Dr)); return { tone: 'go', big: `Öntözz ${Math.round(mm)} mm-t`, text: `Ez ${Math.round(mm * sm.area)} liter a ${sm.area} m² gyepre, kora reggel, egyszerre bőven.`, liters: mm * sm.area } }
     if (z.type === 'box') { const L = sm.Dr * sm.area; return { tone: 'go', big: `Öntözz ~${r1(L)} litert`, text: `A láda földje ${Math.round(sm.Dr / sm.TAW * 100)}%-ban kiszáradt. Lassan öntözd, amíg alul ki nem folyik.`, liters: L } }
+    if (z.type === 'tree') { const mm = Math.min(sm.Dr, z.young ? 25 : 40), per = mm * (z.canopy || 6); return { tone: 'go', big: `Öntözz ~${Math.round(per)} l-t fánként`, text: `${z.count} db, összesen kb. ${Math.round(per * z.count)} liter, lassan a fatányérba, hogy beszivárogjon.${z.young ? ' Fiatal fánál ez különösen fontos.' : ''}`, liters: per * z.count } }
     const mm = Math.min(sm.Dr, 30), L = mm * sm.area
     return { tone: 'go', big: `Öntözz ~${Math.round(L)} litert`, text: `Ez ${r1(mm)} l/m² a ${sm.area} m² ágyásra, a tövekhez.` + (sm.Dr > 30 ? ` A hiány nagyobb (${Math.round(sm.Dr)} mm), holnap ismételd.` : ''), liters: L }
   }
@@ -79,10 +81,10 @@ export function advise(z: Zone, sm: Sim, today: DayWx): Advice {
 }
 
 // ---------- Naptár és teendők ----------
-export type Kind = 'pre' | 'soil' | 'sow' | 'feed' | 'harv' | 'lawn'
+export type Kind = 'pre' | 'soil' | 'sow' | 'feed' | 'harv' | 'lawn' | 'tree'
 export const KINDS: Record<Kind, [string, string]> = {
   pre: ['Előnevelés', 'var(--k-pre)'], soil: ['Talajkezelés', 'var(--k-soil)'], sow: ['Vetés, ültetés', 'var(--k-sow)'],
-  feed: ['Tápanyag', 'var(--k-feed)'], harv: ['Betakarítás', 'var(--k-harv)'], lawn: ['Gyep', 'var(--k-lawn)'],
+  feed: ['Tápanyag', 'var(--k-feed)'], harv: ['Betakarítás', 'var(--k-harv)'], lawn: ['Gyep', 'var(--k-lawn)'], tree: ['Fakezelés', 'var(--k-tree)'],
 }
 export interface Task { date: string; kind: Kind; text: string; zone?: string; key: string }
 
@@ -119,7 +121,7 @@ export function calendarTasks(s: State, year: number): Task[] {
     if (planned) {
       if (q.pre) { const pr = m2d(y, q.pre[0]); if (pr < pl.date) push(pr, 'pre', `${nm}: előnevelés indul beltérben`) }
       push(add(pl.date, -10), 'soil', nm + ': ' + (box ? 'láda előkészítése: friss föld, lassan oldódó alaptrágya'
-        : 'talaj-előkészítés: lazítás, gyomlálás' + { h: ', 3–5 l/m² érett komposzt bedolgozása', m: ', 2–3 l/m² komposzt', l: ', trágyázás nem kell (kevés komposzt elég)' }[q.feed]) + zn, pl.zone)
+        : 'talaj-előkészítés, alaptrágya: ' + { h: '3–4 kg/m² érett marhatrágya vagy 3–5 l/m² komposzt, vagy 40–60 g/m² NPK 15-15-15', m: '2–3 l/m² komposzt vagy 25–35 g/m² NPK 15-15-15', l: 'nitrogén nem kell, legfeljebb 20–30 g/m² NPK 10-10-20 vagy kevés fahamu' }[q.feed]) + zn, pl.zone)
       push(pl.date, 'sow', `${nm}: ${q.method === 'ültet' ? 'kiültetés' : 'vetés'}${zn}`, pl.zone)
       const mm = pd(pl.date).getMonth() + 1 + pd(pl.date).getDate() / 31, w2 = q.sow.find(w => w[0] > mm + 1)
       if (w2) push(m2d(y, w2[0]), 'sow', `${nm}: újabb vetés lehetséges`)
@@ -127,7 +129,7 @@ export function calendarTasks(s: State, year: number): Task[] {
     if (q.frost && !box) push(add(pl.date, 21), 'soil', `${nm}: mulcsozás (szalma vagy fűnyesedék, kb. 5 cm), sorközkapálás${zn}`, pl.zone)
     else if (!box && q.days >= 60) push(add(pl.date, 30), 'soil', `${nm}: sorközkapálás, gyomlálás${zn}`, pl.zone)
     for (const f of feedDates(q, pl.date, box)) push(f, 'feed', nm + ': ' + (box ? 'folyékony tápoldat' + (f >= h && q.continuous ? ', káliumos' : '')
-      : f >= add(h, -14) && q.continuous ? 'káliumhangsúlyos fejtrágya (termésidőszak)' : q.feed === 'h' ? 'nitrogénes fejtrágya (pl. csalánlé, granulált NPK)' : 'fél adag fejtrágya') + zn, pl.zone)
+      : f >= add(h, -14) && q.continuous ? 'káliumos fejtrágya, kb. 4 g K₂O/m² (pl. 20 g/m² NPK 10-10-20 vagy 8 g/m² kálium-szulfát)' : q.feed === 'h' ? 'nitrogénes fejtrágya, kb. 3 g N/m² (pl. 20 g/m² NPK 15-15-15, 11 g/m² pétisó vagy 150 g/m² marhatrágya-granulátum)' : 'fél adag fejtrágya, kb. 1,5 g N/m² (pl. 10 g/m² NPK 15-15-15)') + zn, pl.zone)
     push(h, 'harv', `${nm}: ${q.continuous ? 'szedés kezdete, okt. közepéig folyamatos' : 'betakarítás'}${zn}`, pl.zone)
     if (!q.continuous && !q.leafy) push(add(h, 14), 'harv', `${nm}: betakarítás vége${zn}`, pl.zone)
   }
@@ -140,19 +142,25 @@ export function calendarTasks(s: State, year: number): Task[] {
         [`${y}-02-15`, 'soil', `${n}: talajvizsgálat (pH, P, K, humusz), 3–4 évente`],
         [`${y}-03-10`, 'soil', `${n}: tavaszi előkészítés, a téli takarás bedolgozása, gereblyézés`],
         [`${y}-09-10`, 'soil', `${n}: zöldtrágya vetése a lekerült helyre (mustár, facélia)`],
-        [`${y}-10-20`, 'soil', `${n}: őszi ásás vagy lazítás, 3–4 kg/m² érett istállótrágya; meszezés, ha a pH 6 alatt van`],
+        [`${y}-10-20`, 'soil', `${n}: őszi ásás, 3–4 kg/m² érett istállótrágya vagy 30–50 g/m² foszfor–kálium műtrágya; meszezés, ha a pH 6 alatt van`],
         [`${y}-11-15`, 'soil', `${n}: téli takarás (lomb, szalma) a talaj védelmére`],
       ] as [string, Kind, string][]).forEach(([d, k, t]) => push(d, k, t, z.id))
       if (z.type === 'box') ([
         [`${y}-03-25`, 'soil', `${n}: föld frissítése (felső harmad csere), lassan oldódó trágya`],
         [`${y}-11-01`, 'soil', `${n}: növénymaradvány eltávolítása, a föld letakarása télre`],
       ] as [string, Kind, string][]).forEach(([d, k, t]) => push(d, k, t, z.id))
+      if (z.type === 'tree') {
+        const f = FRUITS[z.fruit], tasks = [...FRUIT_COMMON, ...FRUIT_GROUP_TASKS[f.group], ...f.extra, ...(f.group === 'bush' || f.group === 'vine' ? [] : [FRUIT_TRUNK])]
+        for (const [md, k, t] of tasks) push(`${y}-${md}`, k, `${n}: ${t}`, z.id)
+        push(`${y}-${f.harvest[0]}`, 'harv', `${n}: szüret kezdete`, z.id)
+        push(`${y}-${f.harvest[1]}`, 'harv', `${n}: szüret vége`, z.id)
+      }
       if (z.type === 'lawn') {
         ([
           [`${y}-03-15`, 'soil', 'gereblyézés, gyepszellőztetés (verticutálás)'], [`${y}-04-01`, 'soil', 'levegőztetés, homokolás a tömörödött részeken'],
-          [`${y}-09-20`, 'soil', 'őszi levegőztetés, homokolás'], [`${y}-03-25`, 'feed', 'tavaszi trágya, nitrogénhangsúlyos (pl. 20-5-8)'],
-          [`${y}-05-20`, 'feed', '2. trágyázás'], [`${y}-06-30`, 'feed', 'könnyű nyári trágya, csak öntözött gyepre'],
-          [`${y}-09-05`, 'feed', 'őszi trágya, káliumhangsúlyos'], [`${y}-04-10`, 'lawn', 'felülvetés tavasszal'],
+          [`${y}-09-20`, 'soil', 'őszi levegőztetés, homokolás'], [`${y}-03-25`, 'feed', 'tavaszi trágya, kb. 6 g N/m² (pl. 30 g/m² NPK 20-5-8)'],
+          [`${y}-05-20`, 'feed', '2. trágyázás, kb. 5 g N/m²'], [`${y}-06-30`, 'feed', 'könnyű nyári trágya, csak öntözött gyepre'],
+          [`${y}-09-05`, 'feed', 'őszi trágya, káliumhangsúlyos (pl. 30 g/m² NPK 10-10-20)'], [`${y}-04-10`, 'lawn', 'felülvetés tavasszal'],
           [`${y}-09-06`, 'lawn', 'felülvetés (legjobb ideje)'], [`${y}-10-25`, 'lawn', 'utolsó kaszálás, lombgyűjtés'],
         ] as [string, Kind, string][]).forEach(([d, k, t]) => push(d, k, `${n}: ${t}`, z.id))
         for (let d = `${y}-04-04`; d <= `${y}-10-20`; d = add(d, 7)) push(d, 'lawn', `${n}: kaszálás`, z.id)
@@ -164,7 +172,7 @@ export function calendarTasks(s: State, year: number): Task[] {
 
 /** A mai nap körüli teendők, a naplóban „kész”-nek jelöltek nélkül */
 export function upcoming(s: State, today: string, days = 10) {
-  const done = new Set(s.logs.map(l => String(l.amount)))
+  const done = new Set(s.logs.flatMap(l => [l.task, String(l.amount)]))
   return calendarTasks(s, Number(today.slice(0, 4)))
     .filter(t => t.date <= add(today, days) && t.date >= add(today, t.kind === 'harv' ? -14 : -5))
     .filter(t => !done.has('task:' + t.key))
@@ -174,4 +182,24 @@ export function upcoming(s: State, today: string, days = 10) {
 export function sowNow(today: string) {
   const d = pd(today), m = d.getMonth() + 1 + d.getDate() / 31
   return Object.values(PLANTS).filter(p => p.sow.some(([a, b]) => m >= a && m <= b)).map(p => p.name)
+}
+
+// ---------- Tápanyagmérleg ----------
+export const npkOf = (l: { grams?: number; npk?: [number, number, number] }): [number, number, number] =>
+  l.grams && l.npk ? [l.grams * l.npk[0] / 100, l.grams * l.npk[1] / 100, l.grams * l.npk[2] / 100] : [0, 0, 0]
+
+/** Idei kijuttatott és javasolt N, P₂O₅, K₂O grammban, valamint a viszonyítás egysége */
+export function nutrientBalance(z: Zone, s: State, year: number) {
+  if (z.type === 'box') return null
+  const got: [number, number, number] = [0, 0, 0]
+  for (const l of s.logs) if (l.type === 'feed' && l.zone === z.id && l.date.startsWith(String(year))) { const v = npkOf(l); got[0] += v[0]; got[1] += v[1]; got[2] += v[2] }
+  let target: [number, number, number], per: number, unit: string
+  if (z.type === 'tree') { target = (z.young ? TREE_TARGET.young : TREE_TARGET.mature).map(v => v * z.count) as [number, number, number]; per = z.count; unit = 'g/fa' }
+  else if (z.type === 'lawn') { target = TARGET.lawn.map(v => v * zoneArea(z)) as [number, number, number]; per = zoneArea(z); unit = 'g/m²' }
+  else {
+    const groups = [...s.plantings, ...s.plan].filter(p => p.zone === z.id && p.date.startsWith(String(year))).map(p => PLANTS[p.plant]?.feed).filter(Boolean)
+    const g = groups.includes('h') ? 'h' : groups.includes('m') ? 'm' : groups.length ? 'l' : 'm'
+    target = TARGET[g].map(v => v * zoneArea(z)) as [number, number, number]; per = zoneArea(z); unit = 'g/m²'
+  }
+  return { got, target, per, unit }
 }

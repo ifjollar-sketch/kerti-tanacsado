@@ -1,6 +1,6 @@
-import type { LawnKey, MediaKey, SoilKey } from './data'
+import type { FruitKey, LawnKey, MediaKey, SoilKey } from './data'
 
-export type ZoneType = 'bed' | 'box' | 'lawn'
+export type ZoneType = 'bed' | 'box' | 'lawn' | 'tree'
 export interface Zone {
   id: string
   name: string
@@ -13,11 +13,16 @@ export interface Zone {
   lawn: LawnKey
   covered: boolean
   sun: 'full' | 'part'
+  fruit: FruitKey
+  count: number
+  /** lombkorona-terület m² / fa */
+  canopy: number
+  young: boolean
 }
 export interface Planting { id: string; zone: string; plant: string; date: string }
 export interface PlanItem { id: string; plant: string; date: string; zone: string }
 export type LogType = 'rain' | 'water' | 'feed' | 'mow' | 'harvest' | 'soil'
-export interface LogEntry { id: string; date: string; type: LogType; zone?: string; amount?: number | string; note?: string }
+export interface LogEntry { id: string; date: string; type: LogType; zone?: string; amount?: number | string; note?: string; product?: string; task?: string; grams?: number; npk?: [number, number, number] }
 export interface Place { name: string; admin?: string; lat: number; lon: number }
 export interface DayWx { p: number; et0: number; tx: number; tn: number }
 

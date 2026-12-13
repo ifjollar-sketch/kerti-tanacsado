@@ -10,6 +10,7 @@ import { LogView } from './views/Log'
 import { WeatherView } from './views/Weather'
 import { CalendarView } from './views/Calendar'
 import { SOILS } from './data'
+import type { Ctx } from './views/ctx'
 
 const TABS = [['ma', 'Ma'], ['kert', 'Kertem'], ['naptar', 'Naptár'], ['naplo', 'Napló'], ['idojaras', 'Időjárás']] as const
 type Tab = typeof TABS[number][0]
@@ -24,6 +25,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<{ msg: string; undo: boolean } | null>(null)
   const [onboard, setOnboard] = useState(store.isNew)
+  const [draft, setDraft] = useState<Ctx['draft']>(null)
   const today = todayStr()
 
   useEffect(() => { const f = () => setTab(tabFromHash()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
@@ -48,7 +50,7 @@ export default function App() {
     update(s => ({ ...s, citySoil: soil.soil, citySoilSrc: soil.src }))
   }
 
-  const ctx = { state, update, today, wx: getWx, notify, go, live: !!wx, loading, refresh, wxErr }
+  const ctx: Ctx = { state, update, today, wx: getWx, notify, go, live: !!wx, loading, refresh, wxErr, draft, setDraft }
 
   return (
     <>
@@ -80,7 +82,7 @@ export default function App() {
         {tab === 'ma' && <TodayView {...ctx} />}
         {tab === 'kert' && <GardenView {...ctx} />}
         {tab === 'naptar' && <CalendarView {...ctx} />}
-        {tab === 'naplo' && <LogView {...ctx} onReset={() => { update(() => emptyState(), true); notify('Minden adat törölve.', true) }} />}
+        {tab === 'naplo' && <LogView key={JSON.stringify(draft)} {...ctx} onReset={() => { update(() => emptyState(), true); notify('Minden adat törölve.', true) }} />}
         {tab === 'idojaras' && <WeatherView {...ctx} />}
       </div></main>
       <footer className="band"><div className="wrap note">
